@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工资个税计算器</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0f; --bg-card: #16161f; --bg-input: #1e1e2a;
+    --text: #e8e8f0; --text2: #9898b0; --text3: #686880;
+    --accent: #6c5ce7; --accent2: #00d4aa; --red: #ff6b9d;
+    --border: rgba(255,255,255,0.06); --radius: 14px;
+  }
+
+  body {
+    font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 2rem; line-height: 1.6;
+  }
+
+  .container {
+    width: 100%; max-width: 900px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;
+  }
+
+  @media (max-width: 768px) {
+    .container { grid-template-columns: 1fr; }
+    body { padding: 1rem; }
+  }
+
+  /* ===== Cards ===== */
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 2rem;
+  }
+  .card.full { grid-column: 1 / -1; }
+
+  /* ===== Input Area ===== */
+  .card h2 {
+    font-size: 1.3rem; font-weight: 700; margin-bottom: 0.3rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .card .subtitle { color: var(--text3); font-size: 0.85rem; margin-bottom: 1.5rem; }
+
+  .input-group { margin-bottom: 1.2rem; }
+  .input-group label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.9rem; font-weight: 500; margin-bottom: 0.3rem;
+  }
+  .input-group label .hint { color: var(--text3); font-size: 0.8rem; font-weight: 400; }
+
+  .input-group input[type="range"] {
+    width: 100%; height: 6px; -webkit-appearance: none; appearance: none;
+    background: var(--border); border-radius: 3px; outline: none; cursor: pointer;
+  }
+  .input-group input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid #fff;
+  }
+
+  .input-row {
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+  .input-row input {
+    flex: 1; padding: 0.7rem 1rem; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-input); color: var(--text); font-size: 1.05rem;
+    font-family: inherit; outline: none; transition: border 0.2s;
+  }
+  .input-row input:focus { border-color: var(--accent); }
+  .input-row .unit { color: var(--text3); font-size: 0.9rem; white-space: nowrap; }
+
+  .collapsible {
+    border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem;
+  }
+  .collapsible summary {
+    cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--text2);
+    list-style: none; display: flex; align-items: center; gap: 0.5rem;
+  }
+  .collapsible summary::before { content: '⚙️'; font-size: 0.9rem; }
+  .collapsible[open] summary { margin-bottom: 0.8rem; }
+
+  /* ===== Result Area ===== */
+  .result-big {
+    text-align: center; padding: 1rem 0;
+  }
+  .result-big .label { color: var(--text3); font-size: 0.85rem; }
+  .result-big .number {
+    font-size: 2.8rem; font-weight: 900; letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--accent2), #4de8c0);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .result-big .number.net {
+    background: linear-gradient(135deg, #fff, #ccc);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    font-size: 2rem;
+  }
+
+  .breakdown { margin-top: 1.5rem; }
+  .breakdown-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.7rem 0; border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+  }
+  .breakdown-item:last-child { border-bottom: none; }
+  .breakdown-item .val { font-weight: 600; }
+  .breakdown-item .val.tax { color: var(--red); }
+  .breakdown-item .val.save { color: var(--accent2); }
+
+  .progress-bar {
+    height: 6px; background: var(--border); border-radius: 3px;
+    margin: 0.5rem 0 1.5rem; overflow: hidden;
+  }
+  .progress-bar .fill {
+    height: 100%; border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    transition: width 0.5s ease;
+  }
+  .tax-info { font-size: 0.85rem; color: var(--text3); text-align: center; }
+
+  /* ===== Tax Table ===== */
+  .tax-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 0.5rem; }
+  .tax-table th, .tax-table td { padding: 0.45rem 0.6rem; text-align: right; }
+  .tax-table th { color: var(--text3); font-weight: 500; border-bottom: 1px solid var(--border); }
+  .tax-table td { border-bottom: 1px solid var(--border); }
+  .tax-table tr:last-child td { border-bottom: none; }
+  .tax-table .highlight { color: var(--accent2); font-weight: 700; }
+
+  /* ===== Deduction Tags ===== */
+  .deduction-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+  .deduction-tag {
+    padding: 0.3rem 0.7rem; border-radius: 6px; font-size: 0.78rem;
+    background: rgba(0,212,170,0.08); border: 1px solid rgba(0,212,170,0.2);
+    color: var(--accent2); cursor: pointer; user-select: none;
+    transition: all 0.2s;
+  }
+  .deduction-tag.active {
+    background: rgba(0,212,170,0.2); border-color: var(--accent2);
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Input Card -->
+  <div class="card">
+    <h2>💰 工资计算器</h2>
+    <p class="subtitle">输入你的月薪，自动计算个税和到手收入</p>
+
+    <div class="input-group">
+      <label>税前月薪 <span class="hint" id="salaryHint">年薪: -</span></label>
+      <div class="input-row">
+        <input type="number" id="salary" value="15000" min="0" max="500000" step="1000">
+        <span class="unit">元/月</span>
+      </div>
+      <input type="range" id="salaryRange" value="15000" min="0" max="100000" step="500">
+    </div>
+
+    <div class="input-group">
+      <label>社保公积金基数</label>
+      <div class="input-row">
+        <input type="number" id="insuranceBase" value="15000" min="0" step="100">
+        <span class="unit">元/月</span>
+      </div>
+    </div>
+
+    <details class="collapsible">
+      <summary>社保公积金比例设置</summary>
+      <div class="input-group">
+        <label>养老保险 <span class="hint">个人 8%</span></label>
+        <input type="range" id="pensionR" min="0" max="15" value="8" step="0.1">
+      </div>
+      <div class="input-group">
+        <label>医疗保险 <span class="hint">个人 2%</span></label>
+        <input type="range" id="medicalR" min="0" max="15" value="2" step="0.1">
+      </div>
+      <div class="input-group">
+        <label>失业保险 <span class="hint">个人 0.5%</span></label>
+        <input type="range" id="unemployR" min="0" max="5" value="0.5" step="0.1">
+      </div>
+      <div class="input-group">
+        <label>住房公积金 <span class="hint">个人 7%</span></label>
+        <input type="range" id="fundR" min="5" max="12" value="7" step="0.1">
+      </div>
+    </details>
+
+    <details class="collapsible" open>
+      <summary>专项附加扣除（点击选择）</summary>
+      <div class="deduction-tags" id="deductionTags">
+        <span class="deduction-tag active" data-val="2000">👶 3岁以下婴幼儿 2000</span>
+        <span class="deduction-tag" data-val="2000">🎓 子女教育 2000</span>
+        <span class="deduction-tag" data-val="400">📚 继续教育 400</span>
+        <span class="deduction-tag" data-val="1500">🏠 住房租金 1500</span>
+        <span class="deduction-tag" data-val="1000">🏡 住房贷款利息 1000</span>
+        <span class="deduction-tag" data-val="2000">👴 赡养老人 2000</span>
+      </div>
+    </details>
+  </div>
+
+  <!-- Result Card -->
+  <div class="card">
+    <h2>📊 计算结果</h2>
+    <p class="subtitle">每月实际到手收入</p>
+
+    <div class="result-big">
+      <div class="label">税后到手</div>
+      <div class="number net" id="netSalary">0</div>
+      <div class="label">元/月</div>
+    </div>
+
+    <div class="breakdown">
+      <div class="breakdown-item">
+        <span>税前月薪</span>
+        <span class="val" id="grossVal">0</span>
+      </div>
+      <div class="breakdown-item">
+        <span>社保公积金</span>
+        <span class="val tax" id="insuranceVal">0</span>
+      </div>
+      <div class="breakdown-item">
+        <span>专项附加扣除</span>
+        <span class="val save" id="deductionVal">0</span>
+      </div>
+      <div class="breakdown-item">
+        <span>起征点</span>
+        <span class="val save">5,000</span>
+      </div>
+      <div class="breakdown-item" style="border-top:2px solid var(--border);">
+        <span>应纳税所得额</span>
+        <span class="val" id="taxableVal">0</span>
+      </div>
+      <div class="breakdown-item" style="font-size:1.1rem;">
+        <span>当月个税</span>
+        <span class="val tax" id="taxVal" style="font-size:1.1rem;">0</span>
+      </div>
+    </div>
+
+    <div class="progress-bar"><div class="fill" id="taxBar" style="width:0%"></div></div>
+    <div class="tax-info" id="taxInfo">税率: -</div>
+  </div>
+
+  <!-- Tax Table -->
+  <div class="card full">
+    <h2>📋 个税税率表（综合所得）</h2>
+    <p class="subtitle">累计预扣预缴应纳税所得额</p>
+    <table class="tax-table">
+      <thead>
+        <tr><th>级数</th><th>应纳税所得额（年）</th><th>税率</th><th>速算扣除数</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>不超过 36,000</td><td>3%</td><td>0</td></tr>
+        <tr><td>2</td><td>36,000 ~ 144,000</td><td>10%</td><td>2,520</td></tr>
+        <tr><td>3</td><td>144,000 ~ 300,000</td><td>20%</td><td>16,920</td></tr>
+        <tr><td>4</td><td>300,000 ~ 420,000</td><td>25%</td><td>31,920</td></tr>
+        <tr><td>5</td><td>420,000 ~ 660,000</td><td>30%</td><td>52,920</td></tr>
+        <tr><td>6</td><td>660,000 ~ 960,000</td><td>35%</td><td>85,920</td></tr>
+        <tr><td>7</td><td>超过 960,000</td><td>45%</td><td>181,920</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+
+const TAX_BRACKETS = [
+  { max: 36000,  rate: 0.03, qd: 0 },
+  { max: 144000, rate: 0.10, qd: 2520 },
+  { max: 300000, rate: 0.20, qd: 16920 },
+  { max: 420000, rate: 0.25, qd: 31920 },
+  { max: 660000, rate: 0.30, qd: 52920 },
+  { max: 960000, rate: 0.35, qd: 85920 },
+  { max: Infinity, rate: 0.45, qd: 181920 },
+];
+
+const THRESHOLD = 5000; // monthly tax threshold
+
+function calcTax(monthlyGross, monthlyInsurance, monthlyDeduction) {
+  const monthlyTaxable = Math.max(0, monthlyGross - monthlyInsurance - THRESHOLD - monthlyDeduction);
+  const annualTaxable = monthlyTaxable * 12;
+
+  let bracket = TAX_BRACKETS[0];
+  for (const b of TAX_BRACKETS) {
+    if (annualTaxable <= b.max) { bracket = b; break; }
+  }
+
+  const annualTax = annualTaxable * bracket.rate - bracket.qd;
+  const monthlyTax = Math.max(0, annualTax / 12);
+
+  return {
+    monthlyTaxable, annualTaxable,
+    rate: bracket.rate, qd: bracket.qd,
+    annualTax, monthlyTax,
+    netMonthly: monthlyGross - monthlyInsurance - monthlyTax,
+  };
+}
+
+function format(n) {
+  return n.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+function update() {
+  const gross = +$('#salary').value || 0;
+  const base = +$('#insuranceBase').value || 0;
+  const pR = (+$('#pensionR').value || 0) / 100;
+  const mR = (+$('#medicalR').value || 0) / 100;
+  const uR = (+$('#unemployR').value || 0) / 100;
+  const fR = (+$('#fundR').value || 0) / 100;
+  const insurance = (pR + mR + uR + fR) * base;
+
+  let deductions = 0;
+  document.querySelectorAll('.deduction-tag.active').forEach(tag => {
+    deductions += +tag.dataset.val;
+  });
+
+  const r = calcTax(gross, insurance, deductions);
+
+  // Update salary sliders
+  $('#salary').value = gross;
+  $('#salaryRange').value = gross;
+  $('#salaryHint').textContent = '年薪: ¥' + format(gross * 12);
+
+  // Update insurance base
+  $('#insuranceBase').value = base;
+
+  // Update results
+  $('#grossVal').textContent = '¥' + format(gross);
+  $('#insuranceVal').textContent = '-¥' + format(Math.round(insurance));
+  $('#deductionVal').textContent = '¥' + format(deductions);
+  $('#taxableVal').textContent = '¥' + format(Math.round(r.monthlyTaxable));
+  $('#taxVal').textContent = '-¥' + format(Math.round(r.monthlyTax));
+  $('#netSalary').textContent = '¥' + format(Math.round(r.netMonthly));
+
+  const taxBarPercent = gross > 0 ? (r.monthlyTax / gross) * 100 * 3 : 0;
+  $('#taxBar').style.width = Math.min(taxBarPercent, 100) + '%';
+  $('#taxInfo').textContent =
+    `适用税率: ${(r.rate*100).toFixed(0)}% | 速算扣除: ¥${format(r.qd)} | 年纳税: ¥${format(Math.round(r.annualTax))}`;
+
+  // Highlight active bracket in table
+  document.querySelectorAll('.tax-table tbody tr').forEach((row, i) => {
+    row.classList.toggle('highlight', TAX_BRACKETS[i].rate === r.rate);
+  });
+}
+
+// Bind events
+$('#salary').addEventListener('input', function() {
+  $('#salaryRange').value = this.value;
+  update();
+});
+$('#salaryRange').addEventListener('input', function() {
+  $('#salary').value = this.value;
+  update();
+});
+$('#insuranceBase').addEventListener('input', update);
+['pensionR', 'medicalR', 'unemployR', 'fundR'].forEach(id => {
+  $(`#${id}`).addEventListener('input', update);
+  // Update display
+  $(`#${id}`).addEventListener('input', function() {
+    const label = this.closest('.input-group').querySelector('.hint');
+    if (label) label.textContent = '个人 ' + this.value + '%';
+  });
+});
+
+// Deduction tags
+document.querySelectorAll('.deduction-tag').forEach(tag => {
+  tag.addEventListener('click', function() {
+    this.classList.toggle('active');
+    update();
+  });
+});
+
+// Init
+update();
+</script>
+
+</body>
+</html>
